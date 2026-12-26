@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0d0f14">
+  <meta name="description" content="Organizador e lançador local de jogos (PWA) focado em privacidade e desempenho.">
+
+  <!-- Content Security Policy (CSP) Restritiva -->
+  <meta http-equiv="Content-Security-Policy" content="
+    default-src 'self';
+    script-src 'self';
+    style-src 'self' 'unsafe-inline';
+    img-src 'self' https: data: blob:;
+    connect-src 'self';
+    font-src 'self';
+    object-src 'none';
+    base-uri 'self';
+    form-action 'self';
+  ">
+
+  <title>Vortex Launcher</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Cabeçalho Fixo -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <h1>Vortex</h1>
+      </div>
+      <div class="topbar-actions">
+        <button id="btn-backup" class="icon-btn" type="button" title="Backup JSON" aria-label="Backup e Restauração">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        </button>
+        <button id="btn-add-game" class="primary-btn" type="button">+ Jogo</button>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <!-- Hero Banner (Inspirado no Steam Big Picture) -->
+      <section id="hero-section" class="hero hidden" aria-label="Jogo em destaque">
+        <div class="hero-backdrop" id="hero-backdrop"></div>
+        <div class="hero-overlay"></div>
+        <div class="hero-info">
+          <span class="badge" id="hero-platform"></span>
+          <h2 id="hero-title"></h2>
+          <p class="hero-meta" id="hero-meta"></p>
+          <div class="hero-actions">
+            <button id="hero-play-btn" class="play-btn" type="button">JOGAR</button>
+            <button id="hero-edit-btn" class="secondary-btn" type="button">Detalhes</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Barra de Busca e Filtros (Inspirado no Daijisho + Playnite) -->
+      <section class="controls">
+        <div class="search-wrapper">
+          <input type="search" id="search-input" placeholder="Buscar por nome ou tag..." autocomplete="off" spellcheck="false">
+        </div>
+        <nav id="platform-filters" class="pill-bar" aria-label="Filtrar por plataforma">
+          <button class="pill active" data-platform="Todos" type="button">Todos</button>
+          <button class="pill" data-platform="Android" type="button">Android</button>
+          <button class="pill" data-platform="Web" type="button">Web/PWA</button>
+          <button class="pill" data-platform="Emulador" type="button">Emulador</button>
+          <button class="pill" data-platform="PC/Cloud" type="button">PC/Cloud</button>
+        </nav>
+      </section>
+
+      <!-- Grade de Jogos (Inspirado no LaunchBox/Daijisho) -->
+      <section aria-label="Sua biblioteca de jogos">
+        <div class="section-header">
+          <h3 id="grid-title">Biblioteca</h3>
+          <span id="game-count" class="count-label">0 jogos</span>
+        </div>
+        <div id="games-grid" class="games-grid"></div>
+        <div id="empty-state" class="empty-state hidden">
+          <p>Nenhum jogo encontrado nesta visualização.</p>
+          <button id="empty-add-btn" class="primary-btn" type="button">Adicionar primeiro jogo</button>
+        </div>
+      </section>
+    </main>
+
+    <!-- Rodapé de Conformidade Legal -->
+    <footer class="footer">
+      <p>Ferramenta estritamente local para organização pessoal. Nenhum arquivo protegido por direitos autorais é hospedado ou distribuído por esta aplicação.</p>
+    </footer>
+  </div>
+
+  <!-- Modal: Adicionar / Editar Jogo -->
+  <dialog id="game-modal" class="modal">
+    <form id="game-form" class="modal-card">
+      <div class="modal-header">
+        <h2 id="modal-title">Adicionar Jogo</h2>
+        <button type="button" class="close-btn" id="close-game-modal" aria-label="Fechar">&times;</button>
+      </div>
+
+      <input type="hidden" id="game-id">
+
+      <label class="field">
+        <span>Nome do Jogo *</span>
+        <input type="text" id="game-title" maxlength="80" required placeholder="Ex: Hollow Knight">
+      </label>
+
+      <div class="field-row">
+        <label class="field">
+          <span>Plataforma *</span>
+          <select id="game-platform" required>
+            <option value="Android">Android</option>
+            <option value="Web">Web/PWA</option>
+            <option value="Emulador">Emulador</option>
+            <option value="PC/Cloud">PC/Cloud</option>
+          </select>
+        </label>
+
+        <label class="field">
+          <span>Status</span>
+          <select id="game-status">
+            <option value="Jogando">Jogando</option>
+            <option value="Backlog">Backlog</option>
+            <option value="Zerado">Zerado</option>
+            <option value="Pausado">Pausado</option>
+          </select>
+        </label>
+      </div>
+
+      <label class="field">
+        <span>Link de Lançamento (URL ou intent://) *</span>
+        <input type="text" id="game-url" maxlength="500" required placeholder="https://... ou intent://... ou retroarch://...">
+        <small class="hint">Protocolos aceitos: https, http, intent, steam, roblox, minecraft, retroarch.</small>
+      </label>
+
+      <label class="field">
+        <span>URL da Capa (opcional, https://)</span>
+        <input type="url" id="game-cover" maxlength="500" placeholder="https://exemplo.com/capa.jpg">
+      </label>
+
+      <label class="field">
+        <span>Tags (separadas por vírgula)</span>
+        <input type="text" id="game-tags" maxlength="120" placeholder="RPG, Ação, Offline">
+      </label>
+
+      <div class="modal-footer">
+        <button type="button" id="btn-delete-game" class="danger-btn hidden">Excluir</button>
+        <div class="footer-right">
+          <button type="button" id="cancel-game-modal" class="secondary-btn">Cancelar</button>
+          <button type="submit" class="primary-btn">Salvar</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Modal: Backup JSON -->
+  <dialog id="backup-modal" class="modal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>Backup Local (JSON)</h2>
+        <button type="button" class="close-btn" id="close-backup-modal" aria-label="Fechar">&times;</button>
+      </div>
+      <p class="backup-desc">Seus dados ficam salvos apenas neste aparelho. Exporte um arquivo JSON para guardar sua biblioteca com segurança.</p>
+      <div class="backup-actions">
+        <button type="button" id="btn-export-json" class="primary-btn full-width">Exportar Biblioteca (.json)</button>
+        <label class="secondary-btn full-width file-label">
+          Importar Backup (.json)
+          <input type="file" id="input-import-json" accept="application/json,.json" hidden>
+        </label>
+      </div>
+      <p id="backup-status" class="status-msg"></p>
+    </div>
+  </dialog>
+
+  <!-- Toast de Notificação -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="./app.js" defer></script>
+</body>
+</html>
